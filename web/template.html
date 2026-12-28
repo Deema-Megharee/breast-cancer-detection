@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Breast cancer classifier in 3D</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light;--glass:#ebe6f4;--paper:#fcfaff;--ink:#22123f;--soft:#5d4f78;--line:#d5cce5;--nuc:#4a2c8f;--mal:#cf1f63;--ben:#007f9a;--syn:#b06a00}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--glass);color:var(--ink);font:15px/1.6 Alexandria,'Segoe UI',Tahoma,sans-serif;overflow:hidden}
+#app{height:100%;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 430px;grid-template-areas:"top top" "stage side" "nav nav"}
+header{grid-area:top;display:flex;align-items:center;gap:8px 28px;padding:0 22px;background:var(--ink);color:#fff;min-height:58px;flex-wrap:wrap}
+header strong{font-size:17px;font-weight:700}
+#tabs{display:flex;gap:2px;flex:1;align-self:stretch}
+#tabs button{border:0;border-radius:0;color:#cfc3e6;background:none;padding:0 16px;box-shadow:inset 0 0 0 transparent}
+#tabs button:hover{color:#fff}
+#tabs [aria-selected=true]{color:#fff;box-shadow:inset 0 -4px 0 #ff86b0}
+#lang{color:#fff;border-color:#6a5a90;background:none}#lang:hover{background:#3a2766}
+#stage{grid-area:stage;position:relative;overflow:hidden}
+canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+aside{grid-area:side;background:var(--paper);padding:24px 26px;overflow-y:auto}
+nav{grid-area:nav;display:flex;gap:4px;padding:8px 14px;background:var(--paper);border-top:1px solid var(--line);overflow-x:auto}
+[hidden]{display:none!important}
+h1{font-size:27px;line-height:1.35;margin:0 0 12px;font-weight:700}
+h2{font-size:17px;line-height:1.4;margin:26px 0 10px;font-weight:700}
+p{margin:0 0 14px}.soft{color:var(--soft)}small{font-size:13px}
+button,.btn{font:inherit;color:var(--ink);background:var(--paper);border:1px solid #a797c4;border-radius:7px;min-height:42px;padding:6px 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button:hover,.btn:hover{background:#efe9f8}
+button.main{background:var(--nuc);border-color:var(--nuc);color:#fff}button.main:hover{background:#38207a}
+:focus-visible,.btn:focus-within{outline:3px solid #7a4fe0;outline-offset:2px}
+nav button{flex:1 0 auto;border-color:transparent}
+[aria-pressed=true],nav [aria-current=step]{background:var(--ink)!important;border-color:var(--ink);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.key{position:absolute;inset-inline-start:24px;top:18px;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;pointer-events:none}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-inline-end:7px;vertical-align:-1px}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;border-radius:7px;padding:8px 12px;font-size:14px;line-height:1.5;display:none;max-width:250px}
+#hint{position:absolute;inset-inline-start:24px;bottom:14px;font-size:13px;color:var(--soft);pointer-events:none;margin:0;max-width:62ch}
+#verdict{position:absolute;inset-inline:24px;bottom:20px;pointer-events:none}
+#verdict .say{font-size:clamp(40px,4.8vw,70px);line-height:1.15;font-weight:700;margin:0}
+#verdict .p{font-size:19px;margin:0 0 4px}
+#verdict .truth{margin:0;color:var(--soft)}
+.meter{position:relative;height:12px;margin:12px 0 14px;max-width:560px;background:linear-gradient(90deg,var(--ben),#cfc4e2 50%,var(--mal));direction:ltr;border-radius:6px}
+.meter i{position:absolute;top:-7px;width:6px;height:26px;margin-left:-3px;background:var(--ink);border-radius:3px;box-shadow:0 0 0 2px var(--glass);transition:left .2s}
+.models{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}
+.models button{display:flex;justify-content:space-between;gap:8px;text-align:start;font-size:14px}
+.models b{font-variant-numeric:tabular-nums}
+.f{display:grid;grid-template-columns:1fr 92px;gap:0 12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.f label{font-size:14px}.f input[type=number]{font:inherit;font-size:14px;width:92px;height:32px;border:1px solid #a797c4;border-radius:6px;background:#fff;color:var(--ink);padding:0 6px;direction:ltr;text-align:right}
+.sl{grid-column:1/-1;position:relative;direction:ltr;height:32px}
+.sl s{position:absolute;top:3px;width:3px;height:26px;border-radius:2px;margin-left:-1.5px;pointer-events:none}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:32px;margin:0;background:none;direction:ltr;position:relative;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:#c0b3d8;border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--nuc);border:2px solid #fff;margin-top:-7px;box-shadow:0 0 0 1px var(--nuc)}
+input[type=range]::-moz-range-track{height:4px;background:#c0b3d8}input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--nuc);border:2px solid #fff}
+.why{display:grid;grid-template-columns:minmax(0,150px) 1fr 44px;gap:7px 10px;align-items:center;font-size:13px;margin:0 0 6px}
+.why span{line-height:1.35}.why div{position:relative;height:14px;direction:ltr;background:linear-gradient(90deg,transparent calc(50% - .5px),#a797c4 calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px))}
+.why div i{position:absolute;top:0;height:14px}.why bdi{font-variant-numeric:tabular-nums;text-align:end}
+.lr{display:flex;justify-content:space-between;direction:ltr;font-size:13px;color:var(--soft)}
+.cm{display:grid;grid-template-columns:auto 1fr 1fr;gap:3px;margin:0 0 16px;text-align:center;font-size:14px}
+.cm b{display:block;font-size:32px;line-height:1.2}.cm>*{padding:9px 6px}.cm .h{color:var(--soft);align-self:center}
+.cm .ok{background:#ebe5f5}.cm .bad{background:var(--ink);color:#fff}
+.nums{display:flex;gap:22px;margin:0 0 16px;flex-wrap:wrap}.nums b{display:block;font-size:28px;line-height:1.3}.nums span{font-size:14px;color:var(--soft)}
+.bar{margin:0 0 11px;font-size:14px}.bar div{display:flex;justify-content:space-between}.bar i{display:block;height:9px;background:var(--nuc);margin-top:3px}.bar.lo i{background:#a797c4}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:0 0 16px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:start;font-weight:400}
+td{font-variant-numeric:tabular-nums}thead th{color:var(--soft)}.best>*{font-weight:700;background:#ebe5f5}
+pre{direction:ltr;text-align:left;background:var(--ink);color:#f3eeff;border-radius:7px;padding:12px;margin:8px 0 0;font:13px/1.6 Consolas,'Courier New',monospace;overflow-x:auto}
+summary{cursor:pointer;min-height:42px;display:flex;align-items:center;color:var(--nuc);font-weight:500}
+summary::before{content:"+";font-size:22px;width:24px}details[open] summary::before{content:"−"}
+bdi{unicode-bidi:isolate;direction:ltr}
+#batch{grid-column:1/-1;grid-row:2/4;overflow:auto;background:var(--paper)}
+#batch>div{max-width:1120px;margin:0 auto;padding:36px 28px 60px}
+#drop{border:2px dashed #a797c4;border-radius:10px;padding:34px 24px;text-align:center;margin:20px 0}
+#drop.on{background:#ebe5f5;border-color:var(--nuc)}#drop p{margin:0 0 16px}#drop .row{justify-content:center;margin:0}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.err{background:#fde8ef;color:#8d0f3f;border-radius:7px;padding:12px 16px}
+.sum{display:grid;grid-template-columns:auto 1fr;gap:10px 48px;align-items:start;margin:26px 0 10px}
+#rows td{padding:6px}#rows .pb{display:grid;grid-template-columns:60px 1fr;gap:10px;align-items:center;min-width:180px}
+#rows .pb i{display:block;height:8px;justify-self:start}
+#rows thead th{position:sticky;top:0;background:var(--paper)}
+#rows .w{background:#fdf0d8}.tag{font-weight:700}.tag.m{color:var(--mal)}.tag.b{color:var(--ben)}
+@media(max-width:900px){
+ body{overflow:auto}#app{height:auto;grid-template:auto 56vh auto auto/minmax(0,1fr);grid-template-areas:"top" "stage" "nav" "side"}
+ header{padding:8px 14px}#tabs{order:3;flex-basis:100%;min-height:44px;overflow-x:auto}#tabs button{flex:1 0 auto;padding:0 10px}header strong{flex:1}
+ h1{font-size:23px}#hint{display:none}#batch{grid-column:1;grid-row:2/5}.sum{grid-template-columns:1fr}#rows .hide{display:none}#rows .pb{min-width:110px}
+ canvas{touch-action:pan-y}
+}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header><strong id="brand"></strong><div id="tabs" role="tablist"></div><button id="lang">English</button></header>
+ <div id="stage"><canvas id="c"></canvas><div class="key" id="key"></div><p id="hint"></p><div id="verdict" aria-live="polite"></div><div id="tip"></div></div>
+ <aside id="side"></aside>
+ <nav id="nav"></nav>
+ <main id="batch" hidden><div id="bin"></div></main>
+</div>
+<script>/*__THREE__*/</script>
+<script>
+{
+const D=/*__DATA__*/null;
+const $=id=>document.getElementById(id), still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pct=(v,d=1)=>(v*100).toFixed(d)+'%';
+const NUC=new THREE.Color('#4a2c8f');
+const NAMES={'S1 LogReg':'LogReg','S1 ANN':'ANN','S2 LogReg':'LogReg + SMOTE','S2 ANN':'ANN + SMOTE'}, KEYS=Object.keys(NAMES);
+const N=D.y.length, NS=D.synth.length, isTest=new Uint8Array(N), tIdx=new Int32Array(N).fill(-1);
+D.test.forEach((i,k)=>{isTest[i]=1;tIdx[i]=k});
+const nMal=D.y.filter(v=>v===0).length, tMal=D.test.filter(i=>D.y[i]===0).length, tBen=D.test.length-tMal, trMal=nMal-tMal, trBen=N-nMal-tBen;
+let view='examine', lang='ar', step=0, model='S1 LogReg', thr=.5, stage='S1', patient=0;
+const EN=()=>lang==='en', L=(ar,en)=>EN()?en:ar;
+
+/* ---------- counts at a threshold, from the notebook's test probabilities ---------- */
+function count(k,t){let TP=0,FN=0,FP=0,TN=0;D.test.forEach((i,j)=>{const m=D.p[k][j]>=t;D.y[i]===0?(m?TP++:FN++):(m?FP++:TN++)});return{TP,FN,FP,TN}}
+const wrong=(k,t,j)=>{const m=D.p[k][j]>=t;return D.y[D.test[j]]===0?!m:m};
+const missed=D.test.findIndex((i,j)=>KEYS.every(k=>D.y[i]===0&&D.p[k][j]<.5));
+
+/* ---------- scoring: the notebook's scaler and weights, run here ---------- */
+function layers(M,x){const acts=[x];let a=x;M.W.forEach((W,l)=>{const o=M.b[l].map((b,j)=>{let s=b;for(let i=0;i<a.length;i++)s+=a[i]*W[i][j];return s});a=l<M.W.length-1?o.map(v=>Math.max(0,v)):o;acts.push(a)});return acts}
+const zs=(M,x)=>x.map((v,i)=>(v-M.mean[i])/M.scale[i]), sig=v=>1/(1+Math.exp(-v));
+const logit=(k,z)=>-layers(D.models[k],z)[D.models[k].W.length][0];         /* above 0 means malignant */
+const score=(k,x)=>sig(logit(k,zs(D.models[k],x)));
+function forward(z){const a=layers(D.ann,z);a[3]=[sig(a[3][0])];return a}
+window.selfCheck=()=>KEYS.map(k=>[k,Math.max(...D.test.map((i,j)=>Math.abs(score(k,D.X[i])-D.p[k][j])))]);
+
+/* ---------- steps ---------- */
+const STEPS=[
+ {id:'data',n:['البيانات','Data'],h:['كل كرة مريض','Every sphere is one patient'],
+  t:[`${N} مريض، ولكل واحد 30 قياس لنوى الخلايا. ضغطنا الـ 30 لثلاثة محاور (PCA) عشان نقدر نشوفهم. حجم الكرة هو متوسط نصف قطر النواة، ولاحظ إن الأورام الخبيثة أكبر.`,`${N} patients, each with 30 measurements of cell nuclei. PCA squeezes the 30 into three axes so we can see them. Sphere size is the mean nucleus radius: malignant ones tend to be larger.`]},
+ {id:'split',n:['التقسيم','Split'],h:['بنخبّي 114 مريض للاختبار','114 patients are held back for testing'],
+  t:['الموديل بيتعلم من الكرات الباهتة بس. الكرات الواضحة ما بيشوفها إلا وقت الامتحان. التقسيم stratified، يعني نسبة الخبيث نفسها بالمجموعتين.','The model learns only from the faded spheres. The bright ones stay unseen until the exam. The split is stratified, so both groups keep the same malignant share.']},
+ {id:'lr',n:['Logistic Regression','Logistic regression'],h:['سطح مستوي واحد بيفصل الصنفين','One flat plane separates the classes'],
+  t:['الـ Logistic Regression بيدوّر على سطح مستوي: جهة خبيث وجهة حميد. البيانات تقريباً منفصلة خطياً، عشان هيك موديل بسيط بيكفي.','Logistic regression looks for a flat boundary: malignant on one side, benign on the other. The data is almost linearly separable, so a simple model is enough.']},
+ {id:'ann',n:['ANN','ANN'],h:['مريض بيمرّ جوا الشبكة','A patient passes through the network'],
+  t:['30 قياس بتدخل، وبتمر بطبقتين (32 و16 خلية)، وبتطلع باحتمال واحد. كل ما الخلية أغمق وأكبر، تفعيلها أعلى، والقيم محسوبة بأوزان الشبكة المدرّبة.','30 measurements go in, cross two hidden layers (32 and 16 neurons) and come out as one probability. The darker and larger a neuron, the higher its activation, computed with the trained weights.']},
+ {id:'errors',n:['الأخطاء','Errors'],h:['مريض واحد فوّتته كل الموديلات','One patient is missed by all four models'],
+  t:['هدول مرضى الاختبار بس. الكرات الغامقة هي الأخطاء. الأخطر هو الورم الخبيث اللي الموديل قال عنه حميد (FN).','Only test patients are shown. Dark spheres are mistakes. The dangerous one is a malignant tumour called benign (FN).']},
+ {id:'smote',n:['SMOTE','SMOTE'],h:['SMOTE بيخلق مرضى بين المرضى','SMOTE creates patients between patients'],
+  t:[`بيانات التدريب فيها ${trMal} خبيث مقابل ${trBen} حميد. SMOTE بياخد مريضين خبيثين متجاورين وبيحط نقطة جديدة على الخط بينهم. ضاف ${NS} نقطة، والاختبار ما انلمس.`,`Training data has ${trMal} malignant against ${trBen} benign. SMOTE takes two neighbouring malignant patients and places a new point on the line between them. It added ${NS} points; the test set is untouched.`]},
+ {id:'threshold',n:['العتبة','Threshold'],h:['حرّك العتبة وشوف الثمن','Move the threshold and see the price'],
+  t:['كل مريض اختبار واقف حسب احتمال إنه خبيث. الحاجز هو العتبة: يمينه «خبيث». نزّلها، بتمسك أورام أكثر بس بتزيد الإنذارات الكاذبة.','Each test patient stands at its predicted probability of being malignant. The wall is the threshold: right of it means “malignant”. Lower it and you catch more tumours but raise more false alarms.']},
+ {id:'verdict',n:['الخلاصة','Verdict'],h:['الموديل الأبسط هو الأفضل','The simplest model wins'],
+  t:['Logistic Regression على البيانات الأصلية أعطى أقل أخطاء. الـ ANN حفظ التدريب 100%، وهاد overfitting خفيف. SMOTE ما غيّر الـ recall لأن عدم التوازن خفيف (1.7 إلى 1).','Logistic regression on the original data makes the fewest mistakes. The ANN memorised its training set (100%), a mild overfit. SMOTE did not change recall, because the imbalance is mild (1.7 to 1).']}
+];
+
+/* ---------- three.js scene ---------- */
+const cv=$('c'), ren=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:/clip/.test(location.search)}); ren.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene(); scene.fog=new THREE.Fog('#ece7f5',34,80);
+const cam=new THREE.PerspectiveCamera(42,1,.1,200);
+scene.add(new THREE.HemisphereLight('#ffffff','#b9a9dc',.72)); const sun=new THREE.DirectionalLight('#ffffff',.5); sun.position.set(14,24,18); scene.add(sun);
+const world=new THREE.Group(); scene.add(world);
+const COL={mal:new THREE.Color('#dd2f73'),ben:new THREE.Color('#1391ad'),syn:new THREE.Color('#e09a1f'),err:new THREE.Color('#1d0f38'),dim:new THREE.Color('#e4deef')};
+const mid=[0,1,2].map(a=>{const v=D.pos.map(p=>p[a]).sort((x,y)=>x-y);return (v[14]+v[N-15])/2});
+const T=N+NS, geo=new THREE.SphereGeometry(1,22,16);
+const mesh=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({roughness:.42,metalness:.05}),T);
+mesh.frustumCulled=false; world.add(mesh);
+const cur=new Float32Array(T*7), tgt=new Float32Array(T*7); /* x y z r | rgb */
+const base=i=>i<N?D.pos[i]:D.synth[i-N];
+const size=i=>i<N?.11+D.radius[i]*.0145:.27;
+for(let i=0;i<T;i++){const a=Math.random()*6.28,b=Math.random()*3;cur.set([Math.cos(a)*30,b*10-15,Math.sin(a)*30,0,.2,.1,.2],i*7)}
+
+/* microscope lamp behind everything */
+const lamp={uC:{value:new THREE.Vector2(.5,.56)},uA:{value:1}};
+const bg=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:lamp,depthTest:false,depthWrite:false,vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,1.,1.);}',fragmentShader:'varying vec2 u;uniform vec2 uC;uniform float uA;void main(){float d=length((u-uC)*vec2(uA,1.));gl_FragColor=vec4(mix(vec3(.992,.984,1.),vec3(.885,.855,.945),smoothstep(.05,1.05,d))+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/160.,1.);}'}));
+bg.frustumCulled=false;bg.renderOrder=-1000;scene.add(bg);
+/* ---------- cells shaped by the patient's own measurements ---------- */
+const NOISE=`vec3 m289(vec3 x){return x-floor(x*(1./289.))*289.;}vec4 m289(vec4 x){return x-floor(x*(1./289.))*289.;}vec4 perm(vec4 x){return m289(((x*34.)+1.)*x);}
+float sn(vec3 v){const vec2 C=vec2(1./6.,1./3.);const vec4 D=vec4(0.,.5,1.,2.);vec3 i=floor(v+dot(v,C.yyy)),x0=v-i+dot(i,C.xxx),g=step(x0.yzx,x0.xyz),l=1.-g,i1=min(g,l.zxy),i2=max(g,l.zxy),x1=x0-i1+C.xxx,x2=x0-i2+C.yyy,x3=x0-D.yyy;i=m289(i);
+vec4 p=perm(perm(perm(i.z+vec4(0.,i1.z,i2.z,1.))+i.y+vec4(0.,i1.y,i2.y,1.))+i.x+vec4(0.,i1.x,i2.x,1.));vec3 ns=.142857142857*D.wyz-D.xzx;vec4 j=p-49.*floor(p*ns.z*ns.z),x_=floor(j*ns.z),y_=floor(j-7.*x_),x=x_*ns.x+ns.yyyy,y=y_*ns.x+ns.yyyy,h=1.-abs(x)-abs(y),b0=vec4(x.xy,y.xy),b1=vec4(x.zw,y.zw),s0=floor(b0)*2.+1.,s1=floor(b1)*2.+1.,sh=-step(h,vec4(0.)),a0=b0.xzyw+s0.xzyw*sh.xxyy,a1=b1.xzyw+s1.xzyw*sh.zzww;
+vec3 p0=vec3(a0.xy,h.x),p1=vec3(a0.zw,h.y),p2=vec3(a1.xy,h.z),p3=vec3(a1.zw,h.w);vec4 n=1.79284291400159-.85373472095314*vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3));p0*=n.x;p1*=n.y;p2*=n.z;p3*=n.w;vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.);m=m*m;return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));}`;
+const VERT=(shell)=>NOISE+`uniform float uSeed,uLobe,uDent,uFine,uSym,uT;varying vec3 vN,vP,vO;varying float vD;
+vec3 shape(vec3 n){${shell?'float r=1.+.09*sn(n*1.4+uSeed+uT*.12)+.03*sn(n*3.+uSeed);':'float d=max(0.,sn(n*1.75+uSeed*2.3)+.12);float r=1.+uLobe*.2*sn(n*1.25+uSeed)-uDent*.62*d*d+uFine*.035*sn(n*7.+uSeed);'}
+ vec3 p=n*r;p.x*=1.+uSym*.3;p.y*=1.-uSym*.12;return p;}
+void main(){vec3 n=normalize(position),t=normalize(abs(n.y)<.9?cross(n,vec3(0.,1.,0.)):cross(n,vec3(1.,0.,0.))),b=cross(n,t);float e=.05;
+ vec3 p=shape(n),N=normalize(cross(shape(normalize(n+t*e))-p,shape(normalize(n+b*e))-p));if(dot(N,n)<0.)N=-N;
+ vN=normalize(normalMatrix*N);vO=n;vec4 m=modelViewMatrix*vec4(p,1.);vP=m.xyz;vD=-m.z;gl_Position=projectionMatrix*m;}`;
+const FOG=`uniform vec3 uFog;uniform vec2 uNF;varying float vD;float fg(){return smoothstep(uNF.x,uNF.y,vD);}`;
+const FN=NOISE+FOG+`uniform vec3 uCol;uniform float uTex,uSeed;varying vec3 vN,vP,vO;
+void main(){vec3 n=normalize(vN),v=normalize(-vP),l=normalize(vec3(.45,.8,.55));float w=dot(n,l)*.5+.5,f=pow(1.-max(dot(n,v),0.),2.4);
+ float c=sn(vO*3.2+uSeed)*.6+sn(vO*8.+uSeed)*.4,nu=smoothstep(.5,.8,sn(vO*1.6-uSeed));
+ vec3 b=mix(vec3(.15,.07,.36),vec3(.45,.30,.80),w*w);b=mix(b,uCol*(.35+.65*w),.24);b*=1.+c*uTex*.55;b=mix(b,b*.55,nu*(.3+.5*uTex));
+ b+=vec3(.66,.52,.98)*f*.62;b+=vec3(1.)*pow(max(dot(n,normalize(l+v)),0.),30.)*.2;gl_FragColor=vec4(mix(b,uFog,fg()*.88),1.);}`;
+const FS=FOG+`uniform vec3 uCol;varying vec3 vN,vP;
+void main(){vec3 n=normalize(vN),v=normalize(-vP),l=normalize(vec3(.45,.8,.55));float d=max(dot(n,v),0.),f=pow(1.-d,2.);
+ vec3 c=mix(mix(uCol,vec3(1.),.62),uCol*.92,f);float s=pow(max(dot(n,normalize(l+v)),0.),80.),s2=pow(max(dot(n,normalize(vec3(-.6,-.5,.5)+v)),0.),30.);c+=vec3(1.)*(s*.9+s2*.25);
+ float a=mix(.2,.86,f)+s*.8;gl_FragColor=vec4(mix(c,uFog,fg()*.75),min(a,1.)*(1.-fg()*.55));}`;
+function rng(s){return()=>{s=(s*16807)%2147483647;return s/2147483647}}
+function makeCells(n,spread,minD,seed=11){
+ const g=new THREE.Group(),R=rng(seed),geo=new THREE.IcosahedronGeometry(1,28),sg=new THREE.IcosahedronGeometry(1,14),list=[];
+ let tries=0;while(list.length<n&&tries++<20000){const v=new THREE.Vector3((R()*2-1),(R()*2-1),(R()*2-1));if(v.length()>1)continue;v.multiply(spread);if(!list.length)v.set(0,0,0);
+  if(list.some(c=>c.p.distanceTo(v)<minD*(tries>9000?.85:1)))continue;list.push({p:v})}
+ list.forEach((c,i)=>{const base=()=>({uSeed:{value:i*3.71+1},uLobe:{value:0},uDent:{value:0},uFine:{value:0},uSym:{value:0},uT:{value:0},uTex:{value:0},uCol:{value:new THREE.Color()},uFog:{value:new THREE.Color('#efebf7')},uNF:{value:new THREE.Vector2(15,36)}});
+  c.t=((i*7)%list.length/(list.length-1))**1.6;c.nu=base();c.su=base();
+  c.nuc=new THREE.Mesh(geo,new THREE.ShaderMaterial({uniforms:c.nu,vertexShader:VERT(false),fragmentShader:FN}));
+  c.sh=new THREE.Mesh(sg,new THREE.ShaderMaterial({uniforms:c.su,vertexShader:VERT(true),fragmentShader:FS,transparent:true,depthWrite:false}));
+  c.rot=[R()*6,R()*6,R()*6];c.nuc.frustumCulled=c.sh.frustumCulled=false;g.add(c.nuc,c.sh)});
+ g.cells=list;return g}
+/* s = {m:[10], w:[10]} scaled 0..1 (mean and worst), p = P(malignant) */
+const BEN=new THREE.Color('#1391ad'),MAL=new THREE.Color('#dd2f73');
+function poseCells(g,s,p,t,d=24){g.cells.forEach((c,i)=>{i=c.k??i;c.nu.uNF.value.set(d-5,d+13);c.su.uNF.value.copy(c.nu.uNF.value);const q=k=>s.m[k]+(s.w[k]-s.m[k])*c.t,r=.62+q(0)*1.0,sh=1.12+r*.52,b=still?0:.13;
+  c.nu.uLobe.value=q(5);c.nu.uDent.value=q(6)*.55+q(7)*.6;c.nu.uFine.value=q(4)*.7+q(9)*.6;c.nu.uSym.value=q(8)*.55;c.nu.uTex.value=.25+q(1)*.9;c.su.uSym.value=q(8)*.3;c.su.uT.value=t;
+  c.nu.uCol.value.copy(BEN).lerp(MAL,p);c.su.uCol.value.copy(c.nu.uCol.value);
+  c.nuc.position.set(c.p.x+Math.sin(t*.5+i)*b,c.p.y+Math.cos(t*.43+i*2)*b,c.p.z);c.sh.position.copy(c.nuc.position);
+  c.nuc.scale.setScalar(r);c.sh.scale.setScalar(sh);c.nuc.rotation.set(c.rot[0]+t*.05,c.rot[1]+t*.07,c.rot[2]);c.sh.rotation.copy(c.nuc.rotation)})}
+
+const sample=makeCells(24,new THREE.Vector3(8.6,5,4.6),2.95);scene.add(sample);
+/* axes floor */
+const grid=new THREE.GridHelper(40,20,'#b8abd2','#d6cde6'); grid.position.y=-9; world.add(grid);
+/* boundary plane */
+const pl=new THREE.Mesh(new THREE.PlaneGeometry(24,20),new THREE.MeshBasicMaterial({color:'#4a2c8f',transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false})); world.add(pl);
+const plEdge=new THREE.LineSegments(new THREE.EdgesGeometry(pl.geometry),new THREE.LineBasicMaterial({color:'#22123f',transparent:true,opacity:0})); pl.add(plEdge);
+function setPlane(){const {n,c}=D.plane[stage],v=new THREE.Vector3(...n),l=v.length();v.divideScalar(l);
+ const ctr=new THREE.Vector3(0,0,0),raw=ctr.clone().add(new THREE.Vector3(...mid)),d=(raw.dot(v)*l+c)/l;
+ pl.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),v);pl.position.copy(ctr.addScaledVector(v,-d))}
+/* SMOTE lines */
+const lg=new THREE.BufferGeometry(),lp=new Float32Array(NS*6);D.parents.forEach(([a,b],k)=>{for(let q=0;q<3;q++){lp[k*6+q]=D.pos[a][q]-mid[q];lp[k*6+3+q]=D.pos[b][q]-mid[q]}});
+lg.setAttribute('position',new THREE.BufferAttribute(lp,3));
+const lines=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:'#b06a00',transparent:true,opacity:0}));world.add(lines);
+/* threshold wall */
+const wall=new THREE.Mesh(new THREE.BoxGeometry(.12,11,11),new THREE.MeshBasicMaterial({color:'#4a2c8f',transparent:true,opacity:0,depthWrite:false}));world.add(wall);
+/* halo for the missed patient */
+const halo=new THREE.Mesh(new THREE.TorusGeometry(.95,.06,10,48),new THREE.MeshBasicMaterial({color:'#22123f',transparent:true,opacity:0,depthTest:false}));world.add(halo);
+
+/* network */
+const net=new THREE.Group();scene.add(net);const LAY=[30,32,16,1],nodes=[];
+LAY.forEach((n,l)=>{const cols=n===1?1:n===16?4:n===32?8:6,rows=n/cols;for(let j=0;j<n;j++)nodes.push({l,j,p:new THREE.Vector3(-11+l*7.4,((j%cols)-(cols-1)/2)*1.7,(Math.floor(j/cols)-(rows-1)/2)*2.1)})});
+const nm=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({roughness:.4}),nodes.length);nm.frustumCulled=false;net.add(nm);
+const off=[0,30,62,78],ed=[];
+D.ann.W.forEach((W,l)=>W.forEach((r,i)=>r.forEach((w,j)=>ed.push([l,i,j,w]))));
+const eg=new THREE.BufferGeometry(),ep=new Float32Array(ed.length*6),ec=new Float32Array(ed.length*6);
+ed.forEach(([l,i,j],k)=>{const a=nodes[off[l]+i].p,b=nodes[off[l+1]+j].p;ep.set([a.x,a.y,a.z,b.x,b.y,b.z],k*6)});
+eg.setAttribute('position',new THREE.BufferAttribute(ep,3));eg.setAttribute('color',new THREE.BufferAttribute(ec,3));
+const em=new THREE.LineBasicMaterial({vertexColors:true,transparent:true,blending:THREE.MultiplyBlending,depthWrite:false,fog:false});net.add(new THREE.LineSegments(eg,em));
+let acts=null,wave=9;
+function fire(){acts=forward(D.ann.x[patient]);wave=still?9:0}
+const MM=new THREE.Matrix4(),QQ=new THREE.Quaternion(),VV=new THREE.Vector3(),SS=new THREE.Vector3(),CC=new THREE.Color();
+function drawNet(){
+ const mx=acts.map(a=>Math.max(...a.map(Math.abs))||1), lit=l=>Math.max(0,Math.min(1,(wave-l*.75)*1.6));
+ const pm=1-acts[3][0];
+ nodes.forEach((n,k)=>{const v=n.l===3?1:Math.abs(acts[n.l][n.j])/mx[n.l],f=v*lit(n.l);
+  CC.set('#cbbfe2').lerp(n.l===3?(pm>=.5?COL.mal:COL.ben):NUC,n.l===3?lit(3):f);nm.setColorAt(k,CC);
+  const s=n.l===3?1.15:.32+f*.42;MM.compose(n.p,QQ,SS.set(s,s,s));nm.setMatrixAt(k,MM)});
+ nm.instanceMatrix.needsUpdate=true;nm.instanceColor.needsUpdate=true;
+ const c=ed.map(([l,i,,w])=>Math.abs(acts[l][i]*w)),m=[0,0,0];ed.forEach((e,k)=>m[e[0]]=Math.max(m[e[0]],c[k]));
+ /* output weight sign: sklearn's output unit is P(benign), so a positive push is benign */
+ ed.forEach(([l,i,,w],k)=>{const f=(c[k]/m[l])**1.3*lit(l+.6)+.018,s=acts[l][i]*w>0;const q=l===2?(s?COL.ben:COL.mal):NUC,g=Math.min(1,f*.95);
+  for(let e=0;e<2;e++){ec[k*6+e*3]=1-(1-q.r)*g;ec[k*6+e*3+1]=1-(1-q.g)*g;ec[k*6+e*3+2]=1-(1-q.b)*g}});eg.attributes.color.needsUpdate=true}
+
+/* target layout for each step */
+const jit=D.test.map((_,j)=>[((j*7919)%97)/97-.5,((j*104729)%89)/89-.5]);
+function layout(){const id=STEPS[step].id;
+ for(let i=0;i<T;i++){let [x,y,z]=base(i).map((v,q)=>v-mid[q]),r=size(i),c=i<N?(D.y[i]===0?COL.mal:COL.ben):COL.syn,dim=0;const t=i<N&&isTest[i],j=i<N?tIdx[i]:-1;
+  if(i>=N&&id!=='smote'){r=0;const a=D.parents[i-N][0];[x,y,z]=D.pos[a].map((v,q)=>v-mid[q])}
+  if(id==='split'){if(!t){dim=.72;r*=.6}else r*=1.25}
+  if(id==='errors'){if(!t)r=0;else{r*=1.25;if(wrong(model,.5,j)){c=COL.err;r*=1.35}else dim=.42}}
+  if(id==='smote'&&i<N){if(t)r=0;else if(D.y[i])dim=.65}
+  if(id==='threshold'){if(!t)r=0;else{x=(D.p[model][j]-.5)*20;y=jit[j][0]*9;z=jit[j][1]*9;r=.33;if(wrong(model,thr,j)){c=COL.err;r=.5}}}
+  if(id==='ann')r=0;
+  CC.copy(c).lerp(COL.dim,dim);tgt.set([x,y,z,r,CC.r,CC.g,CC.b],i*7)}
+ setPlane();wall.position.x=(thr-.5)*20}
+
+/* camera */
+const VIEW={data:[.7,.32,25],split:[1.5,.3,25],lr:[.35,.2,27],ann:[.42,.34,30],errors:[.45,.3,20],smote:[.2,.35,21],threshold:[.28,.24,29],verdict:[.9,.42,26]};
+let th=2.4,ph=.6,dist=60,vt=VIEW.data.slice(),spin=true;
+function go(n){view='story';step=(n+STEPS.length)%STEPS.length;vt=VIEW[STEPS[step].id].slice();spin=!['threshold','ann'].includes(STEPS[step].id);while(th-vt[0]>Math.PI)th-=2*Math.PI;while(vt[0]-th>Math.PI)th+=2*Math.PI;
+ if(STEPS[step].id==='verdict')stage='S1';if(STEPS[step].id==='ann')fire();layout();shell()}
+const ptr=new Map();let pinch=0;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);spin=false};
+cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);pinch=0};
+cv.onpointermove=e=>{const p=ptr.get(e.pointerId);if(p){if(ptr.size===2){ptr.set(e.pointerId,[e.clientX,e.clientY]);const [a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(pinch/d);pinch=d;return}
+  vt[0]+=(e.clientX-p[0])*-.007;vt[1]=Math.max(-.4,Math.min(1.45,vt[1]+(e.clientY-p[1])*.006));ptr.set(e.pointerId,[e.clientX,e.clientY])}else hover(e)};
+cv.onpointerleave=()=>$('tip').style.display='none';
+const zoom=f=>vt[2]=Math.max(9,Math.min(60,vt[2]*f));
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.09:.92)},{passive:false});
+/* hover: nearest sphere on screen */
+function hover(e){const id=STEPS[step].id;if(view!=='story'||id==='ann')return;const R=cv.getBoundingClientRect(),mx=e.clientX-R.left,my=e.clientY-R.top;let best=-1,bd=16,bz=9;
+ for(let i=0;i<T;i++){if(cur[i*7+3]<.05)continue;VV.set(cur[i*7],cur[i*7+1],cur[i*7+2]).project(cam);const d=Math.hypot((VV.x+1)/2*R.width-mx,(1-VV.y)/2*R.height-my);if(d<bd-.5||(d<bd+2&&VV.z<bz)){bd=Math.min(d,bd);bz=VV.z;best=i}}
+ const t=$('tip');if(best<0){t.style.display='none';return}
+ if(best>=N)t.textContent=L('نقطة SMOTE صناعية (خبيث)','Synthetic SMOTE point (malignant)');
+ else{const mal=D.y[best]===0,j=tIdx[best];t.textContent=L('مريض ','Patient ')+best+': '+(mal?L('خبيث','malignant'):L('حميد','benign'))+(j>=0?L('. احتمال الخبيث ','. P(malignant) ')+pct(D.p[model][j])+' ('+NAMES[model]+')':L('. بيانات تدريب','. Training data'))}
+ t.style.display='block';t.style.left=Math.max(4,Math.min(mx+14,R.width-250))+'px';t.style.top=Math.max(4,Math.min(my+14,R.height-80))+'px'}
+
+/* ---------- side panel ---------- */
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const nums=a=>'<div class="nums">'+a.map(([v,l])=>`<div><b><bdi>${v}</bdi></b><span>${l}</span></div>`).join('')+'</div>';
+const picker=()=>'<div class="row">'+KEYS.map(k=>`<button data-m="${k}" aria-pressed="${k===model}"><bdi>${NAMES[k]}</bdi></button>`).join('')+'</div>';
+function cm(c){return `<div class="cm"><span></span><span class="h">${L('قال: خبيث','Said malignant')}</span><span class="h">${L('قال: حميد','Said benign')}</span>
+<span class="h">${L('فعلاً خبيث','Is malignant')}</span><div class="ok"><b>${c.TP}</b>${L('انمسك','caught')}</div><div class="${c.FN?'bad':'ok'}"><b>${c.FN}</b>${L('ورم فات (FN)','missed (FN)')}</div>
+<span class="h">${L('فعلاً حميد','Is benign')}</span><div class="${c.FP?'bad':'ok'}"><b>${c.FP}</b>${L('إنذار كاذب (FP)','false alarm (FP)')}</div><div class="ok"><b>${c.TN}</b>${L('سليم','cleared')}</div></div>`}
+function extra(id){
+ if(id==='data')return nums([[nMal,L('خبيث','malignant')],[N-nMal,L('حميد','benign')],[pct(nMal/N),L('نسبة الخبيث','malignant share')]])+`<p class="soft">${L('موديل بيقول «حميد» دايماً بياخد','A model that always says “benign” already scores')} <bdi>${pct(1-nMal/N,0)}</bdi> accuracy${L(' وما بيمسك ولا ورم. عشان هيك accuracy لحالها ما بتكفي.',' and catches no tumour at all. That is why accuracy alone is not enough.')}</p>`;
+ if(id==='split')return nums([[N-D.test.length,L('تدريب','training')],[D.test.length,L('اختبار','test')]])+nums([[pct(trMal/(N-D.test.length)),L('خبيث بالتدريب','malignant in training')],[pct(tMal/D.test.length),L('خبيث بالاختبار','malignant in test')]]);
+ if(id==='lr'){const m=Math.max(...D.coef.map(c=>Math.abs(c[1])));return `<div class="row">${['S1','S2'].map(s=>`<button data-s="${s}" aria-pressed="${s===stage}">${s==='S1'?L('قبل SMOTE','Before SMOTE'):L('بعد SMOTE','After SMOTE')}</button>`).join('')}</div><p>${L('أقوى القياسات تأثيراً على القرار (|معامل|):','Measurements that weigh most in the decision (|coefficient|):')}</p>`+D.coef.slice(0,5).map(([f,v])=>`<div class="bar"><div><bdi>${f}</bdi><bdi>${v>0?'+':'−'}${Math.abs(v).toFixed(2)} ${v>0?L('نحو الخبيث','to malignant'):L('نحو الحميد','to benign')}</bdi></div><i style="width:${Math.abs(v)/m*100}%"></i></div>`).join('')}
+ if(id==='ann'){const i=D.test[patient],p=1-forward(D.ann.x[patient])[3][0],mal=D.y[i]===0;return `<div class="row"><button id="next">${L('مريض تاني','Next patient')}</button><button id="hard">${L('المريض الصعب','The hard patient')}</button></div>`+nums([[ppe(p),L('احتمال الخبيث','P(malignant)')],[mal?L('خبيث','Malignant'):L('حميد','Benign'),L('الحقيقة، مريض ','truth, patient ')+i]])+`<p><b>${(p>=.5)===mal?L('الشبكة أصابت.','The network is right.'):L('الشبكة غلطت.','The network is wrong.')}</b></p>`}
+ if(id==='errors')return picker()+cm(count(model,.5))+`<p class="soft">${L('الحلقة حوالين المريض رقم ','The ring marks patient ')}${D.test[missed]}${L('. جرّب كل الموديلات، بيضل غلط.','. Try every model: it stays wrong.')}</p>`;
+ if(id==='smote')return `<div class="row"><button id="replay">${L('أعد الحركة','Replay')}</button></div>`+nums([[trMal+' → '+(trMal+NS),L('خبيث بالتدريب','malignant in training')],[trBen,L('حميد بالتدريب','benign in training')]])+`<p>Recall (LogReg): <bdi>${pct(D.metrics['S1 LogReg'].recall)} → ${pct(D.metrics['S2 LogReg'].recall)}</bdi><br>${L('إنذارات كاذبة','False alarms')} (LogReg): <bdi>${D.metrics['S1 LogReg'].FP} → ${D.metrics['S2 LogReg'].FP}</bdi></p>`;
+ if(id==='threshold'){return picker()+`<label for="thr">${L('العتبة','Threshold')}: <b><bdi id="tv">${thr.toFixed(2)}</bdi></b></label><input id="thr" type="range" min="0.01" max="0.99" step="0.01" value="${thr}"><div id="cmh">${cm(count(model,thr))}</div><p class="soft">${L('هاد للتوضيح. اختيار العتبة الحقيقي لازم يكون على بيانات validation، مش على الاختبار.','For illustration. A real threshold must be chosen on validation data, not on the test set.')}</p>`}
+ return `<table><thead><tr><th>${L('الموديل','Model')}</th><th>Acc.</th><th>Recall</th><th>FN</th><th>FP</th></tr></thead><tbody>`+KEYS.map((k,i)=>{const m=D.metrics[k];return `<tr class="${i?'':'best'}"><th><bdi>${NAMES[k]}</bdi></th><td>${pct(m.accuracy)}</td><td>${pct(m.recall)}</td><td>${m.FN}</td><td>${m.FP}</td></tr>`}).join('')+`</tbody></table><p>${L('الفرق بين التدريب والاختبار (overfitting):','Gap between training and test accuracy (overfitting):')}</p>`+['S1 LogReg','S1 ANN'].map(k=>{const m=D.metrics[k],g=m.train_accuracy-m.accuracy;return `<div class="bar ${k==='S1 ANN'?'':'lo'}"><div><bdi>${NAMES[k]}</bdi><bdi>${pct(m.train_accuracy)} − ${pct(m.accuracy)} = ${(g*100).toFixed(1)}</bdi></div><i style="width:${g*100/5*100}%"></i></div>`}).join('')}
+function side(){if(view==='examine')return examine();if(view==='batch')return batch();const s=STEPS[step],k=EN()?1:0,open=$('code')?.open;
+ $('side').innerHTML=`<h1>${s.h[k]}</h1><p>${s.t[k]}</p>${extra(s.id)}<details id="code"${open?' open':''}><summary>${L('الكود من الـ notebook','Code from the notebook')}</summary><pre>${esc(D.code[s.id])}</pre></details>`;
+ const dot=(c,t)=>`<span><i style="background:${c}"></i>${t}</span>`,a=[dot('var(--mal)',L('خبيث','Malignant')),dot('var(--ben)',L('حميد','Benign'))];
+ if(s.id==='smote')a.push(dot('var(--syn)',L('صناعي (SMOTE)','Synthetic (SMOTE)')));if(s.id==='errors'||s.id==='threshold')a.push(dot('#1d0f38',L('الموديل غلط','Model is wrong')));
+ $('key').innerHTML=s.id==='ann'?`<span>${L('30 قياس، ثم 32 خلية، ثم 16، ثم القرار','30 inputs, then 32 neurons, then 16, then the decision')}</span>`:a.join('');
+ $('hint').textContent=s.id==='lr'||s.id==='data'?L(`اسحب للتدوير. المحاور الثلاثة بتحفظ ${pct(D.var.reduce((a,b)=>a+b),0)} من تباين الـ 30 قياس، فالعرض تقريبي والقرار الحقيقي بالـ 30 بُعد.`,`Drag to rotate. These three axes keep ${pct(D.var.reduce((a,b)=>a+b),0)} of the variance of the 30 features, so the view is approximate; the real decision uses all 30.`):s.id==='threshold'?L('اليسار 0% خبيث، اليمين 100%. الارتفاع والعمق للتوزيع بس.','Left is 0% malignant, right is 100%. Height and depth only spread the points out.'):L('اسحب للتدوير، والعجلة للتقريب.','Drag to rotate, scroll to zoom.')}
+$('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||view!=='story')return;if(b.dataset.m)model=b.dataset.m;else if(b.dataset.s)stage=b.dataset.s;else if(b.id==='next'){patient=(patient+1)%D.test.length;fire()}else if(b.id==='hard'){patient=missed;fire()}else if(b.id==='replay')for(let k=0;k<NS;k++){const a=D.parents[k][0];cur.set([...D.pos[a].map((v,q)=>v-mid[q]),0,1,1,1],(N+k)*7)}
+ const f=b.id||b.dataset.m||b.dataset.s;layout();side();[...$('side').querySelectorAll('button')].find(x=>(x.id||x.dataset.m||x.dataset.s)===f)?.focus()});
+$('side').addEventListener('input',e=>{if(view==='story'&&e.target.id==='thr'){thr=+e.target.value;$('tv').textContent=thr.toFixed(2);$('cmh').innerHTML=cm(count(model,thr));layout()}});
+function nav(){$('nav').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}"${i===step?' aria-current="step"':''}>${s.n[EN()?1:0]}</button>`).join('');$('nav').querySelector('[aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'})}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+$('lang').onclick=()=>{lang=EN()?'ar':'en';document.documentElement.lang=lang;document.documentElement.dir=EN()?'ltr':'rtl';$('lang').textContent=EN()?'العربية':'English';shell()};
+addEventListener('keydown',e=>{if(view!=='story'||/INPUT/.test(e.target.tagName))return;const f=EN()?1:-1;if(e.key==='ArrowRight')go(step+f);else if(e.key==='ArrowLeft')go(step-f);else if(e.key==='PageDown')go(step+1);else if(e.key==='PageUp')go(step-1)});
+
+/* ---------- app shell ---------- */
+const VIEWS=[['examine','فحص مريض','Examine a patient'],['batch','ملف مرضى','Patient file'],['story','كيف بيشتغل','How it works']];
+function open_(v){if(v==='story')return go(step);view=v;if(v==='examine'){vt=[.35,.12,24];spin=true}shell()}
+function shell(){$('brand').textContent=L('كاشف سرطان الثدي','Breast cancer classifier');
+ $('tabs').innerHTML=VIEWS.map(([k,a,e])=>`<button role="tab" data-v="${k}" aria-selected="${k===view}">${L(a,e)}</button>`).join('');
+ const b=view==='batch';$('stage').hidden=$('side').hidden=b;$('batch').hidden=!b;$('nav').hidden=view!=='story';$('verdict').hidden=view!=='examine';$('hint').hidden=$('key').hidden=view!=='story';$('tip').style.display='none';side();nav()}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){open_(b.dataset.v);$('tabs').querySelector('[aria-selected=true]').focus()}};
+const esc2=s=>esc(String(s)).replace(/"/g,'&quot;');
+
+/* ---------- examine one patient ---------- */
+const F10=[['نصف القطر','Radius'],['تباين اللون','Texture'],['المحيط','Perimeter'],['المساحة','Area'],['خشونة الحافة','Smoothness'],['البعد عن الاستدارة','Compactness'],['عمق التقعّرات','Concavity'],['عدد التقعّرات','Concave points'],['عدم التماثل','Symmetry'],['تعرّج الحدود','Fractal dimension']];
+const G3=[['المتوسط','Average'],['التذبذب','Variation'],['الأسوأ','Worst']];
+const fname=j=>L(`${F10[j%10][0]} (${G3[j/10|0][0]})`,`${F10[j%10][1]}, ${G3[j/10|0][1].toLowerCase()}`);
+const col=j=>D.X.map(r=>r[j]).sort((a,b)=>a-b), qt=(a,q)=>a[Math.round((a.length-1)*q)];
+const COLS=D.features.map((_,j)=>col(j)), RNG=COLS.map(a=>[a[0],a[N-1]]);
+const med=c=>D.features.map((_,j)=>qt(D.X.filter((_,i)=>D.y[i]===c).map(r=>r[j]).sort((a,b)=>a-b),.5)), MB=med(1), MM_=med(0);
+const lo10=F10.map((_,k)=>qt(COLS[k],.03)), hi10=F10.map((_,k)=>qt(COLS[k+20],.95));
+const scaled=x=>{const s=(v,k)=>Math.max(0,Math.min(1.25,(v-lo10[k])/(hi10[k]-lo10[k])));return{m:F10.map((_,k)=>s(x[k],k)),w:F10.map((_,k)=>s(x[k+20],k))}};
+let cur30=D.X[D.test[0]].slice(), who=D.test[0], label=null, group=2, blend=null, edited=false;
+const want={m:[],w:[],p:0}, shown={...scaled(cur30),p:score('S1 LogReg',cur30)};
+const pp=v=>v>=.9995?'>99.9%':v<.0005?'<0.1%':pct(v), ppe=v=>esc(pp(v));
+const num=v=>+v.toPrecision(4);
+function load(x,i=null,name=null){cur30=x.slice();who=i;label=name;blend=null;edited=false;examine()}
+function examine(){
+ $('side').innerHTML=`<h1>${L('غيّر الخلية، وشوف القرار','Change the cell, watch the decision')}</h1>
+ <p class="soft">${L('الخلايا مرسومة من قياسات المريض: حجم النواة وتقعّراتها وخشونتها. الرسم توضيحي، والقرار من الموديل المدرّب نفسه.','The cells are drawn from the patient’s measurements: nucleus size, dents and roughness. The drawing is illustrative; the decision comes from the trained model itself.')}</p>
+ <div class="row"><button data-a="mal">${L('مريض خبيث','Malignant patient')}</button><button data-a="ben">${L('مريض حميد','Benign patient')}</button><button data-a="hard">${L('الحالة الصعبة','The hard case')}</button><button data-a="undo" id="undo">${L('رجّع القياسات','Undo changes')}</button></div>
+ <h2><label for="blend">${L('من حميد نموذجي إلى خبيث نموذجي','From a typical benign cell to a typical malignant one')}</label></h2>
+ <input id="blend" type="range" min="0" max="100" value="${blend??near()}" ><div class="lr"><span>${L('حميد','Benign')}</span><span>${L('خبيث','Malignant')}</span></div>
+ <h2>${L('شو قال كل موديل عن احتمال الخبيث','Each model’s probability of malignant')}</h2><div class="models" id="models"></div>
+ <h2>${L('ليش هاد القرار','Why this decision')}</h2><div id="why"></div>
+ <h2>${L('القياسات','Measurements')}</h2><div class="row">${G3.map((g,i)=>`<button data-g="${i}" aria-pressed="${i===group}">${L(...g)}</button>`).join('')}</div>
+ <p class="soft"><small>${[L('متوسط كل الخلايا بالعينة.','The average over all cells in the sample.'),L('الخطأ المعياري: قد ما القياس بيختلف بين الخلايا.','Standard error: how much the value varies between cells.'),L('متوسط أكبر ثلاث قيم بالعينة.','The mean of the three largest values in the sample.')][group]} ${L('الخط الأزرق حميد نموذجي، والوردي خبيث نموذجي.','Blue line: typical benign. Pink line: typical malignant.')}</small></p>
+ <div id="fs">${F10.map((n,k)=>{const j=group*10+k,[a,b]=RNG[j],at=v=>`left:calc(9px + (100% - 18px)*${((v-a)/(b-a)).toFixed(4)})`;return `<div class="f"><label for="n${j}">${L(...n)}</label><input type="number" id="n${j}" data-j="${j}" step="any" value="${num(cur30[j])}"><div class="sl"><s style="${at(MB[j])};background:var(--ben)"></s><s style="${at(MM_[j])};background:var(--mal)"></s><input type="range" aria-label="${L(...n)}" data-j="${j}" min="${a}" max="${b}" step="${(b-a)/500}" value="${cur30[j]}"></div></div>`}).join('')}</div>
+ <p class="soft" style="margin-top:18px"><small>${L('مشروع تعليمي على بيانات Wisconsin. مش أداة تشخيص، وما بتغني عن الطبيب.','A course project on the Wisconsin data. It is not a diagnostic tool and does not replace a doctor.')}</small></p>`;
+ refresh()}
+function refresh(){const p=score(model,cur30),mal=p>=.5,s=scaled(cur30);want.m=s.m;want.w=s.w;want.p=p;
+ const real=who!==null&&!edited,truth=real&&D.y[who]===0;
+ $('verdict').innerHTML=`<p class="say" style="color:var(--${mal?'mal':'ben'})">${mal?L('خبيث','Malignant'):L('حميد','Benign')}</p><p class="p">${L('احتمال الخبيث','Probability of malignant')} <b><bdi>${ppe(p)}</bdi></b> <bdi>(${NAMES[model]})</bdi></p><div class="meter"><i style="left:${(p*100).toFixed(1)}%"></i></div>
+ <p class="truth">${real?`${L('مريض','Patient')} ${who}. ${L('التشخيص الحقيقي','True diagnosis')}: ${truth?L('خبيث','malignant'):L('حميد','benign')}. ${truth===mal?L('الموديل أصاب.','The model is right.'):L('الموديل غلط.','The model is wrong.')} ${isTest[who]?'':L('(من بيانات التدريب)','(training data)')}`:label?esc2(label):L('حالة افتراضية بقياسات معدّلة.','A hypothetical case with edited measurements.')}</p>`;
+ $('models').innerHTML=KEYS.map(k=>{const q=score(k,cur30);return `<button data-m="${k}" aria-pressed="${k===model}"><bdi>${NAMES[k]}</bdi><b><bdi>${ppe(q)}</bdi></b></button>`}).join('');
+ /* effect of a measurement = change in the log-odds when it is set back to the training average */
+ const z=zs(D.models[model],cur30),l0=logit(model,z),e=z.map((v,j)=>{const c=z.slice();c[j]=0;return[j,l0-logit(model,c)]}).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,6),mx=Math.max(...e.map(v=>Math.abs(v[1])),.5);
+ $('why').innerHTML='<div class="why">'+e.map(([j,v])=>`<span>${fname(j)}</span><div><i style="background:var(--${v>0?'mal':'ben'});width:${(Math.abs(v)/mx*50).toFixed(1)}%;${v>0?'left:50%':'right:50%'}"></i></div><bdi>${v>0?'+':'−'}${Math.abs(v).toFixed(1)}</bdi>`).join('')+`</div><div class="lr"><span>${L('نحو الحميد','towards benign')}</span><span>${L('نحو الخبيث','towards malignant')}</span></div><p class="soft" style="margin-top:8px"><small>${L('الرقم: كم بيتغير القرار (log-odds) لو رجّعنا القياس لمتوسط بيانات التدريب.','The number is the change in log-odds if that measurement were set to the training average.')}</small></p>`;
+ $('undo').disabled=!edited||who===null}
+/* where a patient sits between the two typical ones, averaged over the 30 measurements */
+const near=()=>Math.round(100*cur30.reduce((s,v,j)=>s+Math.max(0,Math.min(1,(v-MB[j])/(MM_[j]-MB[j]||1))),0)/30);
+function setF(j,v){if(!isFinite(v))return;const k=j%10,g=j/10|0,x=cur30;v=Math.max(0,v);
+ /* radius, perimeter and area describe one outline, so they move together */
+ const put=(g,k,v)=>{const o=g*10;if(g===1||![0,2,3].includes(k)){x[o+k]=v;return}const old=x[o+k]||1e-9,r=k===3?Math.sqrt(v/old):v/old;x[o]*=r;x[o+2]*=r;x[o+3]*=r*r;x[o+k]=v};
+ put(g,k,v);if(g===0&&x[20+k]<x[k])put(2,k,x[k]);if(g===2&&x[k]>x[20+k])put(0,k,x[20+k]);edited=true;blend=null;label=null}
+function syncF(skip){$('fs').querySelectorAll('input').forEach(i=>{if(i!==skip)i.value=i.type==='range'?cur30[i.dataset.j]:num(cur30[i.dataset.j])})}
+$('side').addEventListener('input',e=>{if(view!=='examine')return;const t=e.target;if(t.id==='blend'){blend=+t.value;const a=blend/100;cur30=MB.map((v,j)=>v+(MM_[j]-v)*a);edited=true;who=null;label=null;syncF()}else if(t.dataset.j){if(t.value==='')return;setF(+t.dataset.j,+t.value);syncF(t);$('blend').value=near()}refresh()});
+let turn={mal:0,ben:0};
+$('side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||view!=='examine')return;const d=b.dataset;
+ if(d.m){model=d.m;refresh();$('models').querySelector('[aria-pressed=true]').focus();return}
+ if(d.g){group=+d.g;examine();$('side').querySelector(`[data-g="${group}"]`).focus();return}
+ if(d.a==='undo'&&who!==null)load(D.X[who],who);
+ else if(d.a==='hard')load(D.X[D.test[missed]],D.test[missed]);
+ else if(d.a==='mal'||d.a==='ben'){const l=D.test.filter((i,j)=>D.y[i]===(d.a==='mal'?0:1)&&j!==missed);const i=l[turn[d.a]++%l.length];load(D.X[i],i)}
+ $('side').querySelector(`[data-a="${d.a}"]`)?.focus()});
+
+/* ---------- a whole file of patients ---------- */
+let table=null, berr='', fileName='';
+function normHead(h){h=h.trim().toLowerCase().replace(/^"|"$/g,'').replace(/[_\s]+/g,' ').trim();const m=h.match(/^(.*) (mean|se|worst)$/);if(m&&!/^mean |^worst /.test(h))return m[2]==='se'?m[1]+' error':m[2]+' '+m[1];return h}
+function parseCSV(txt){txt=txt.replace(/^\uFEFF/,'');const nl=txt.split(/\r?\n/,1)[0],sep=[',',';','\t'].sort((a,b)=>nl.split(b).length-nl.split(a).length)[0],out=[];let r=[],f='',q=false;
+ for(let i=0;i<txt.length;i++){const c=txt[i];if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===sep){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;r.push(f);f='';if(r.some(v=>v.trim()))out.push(r);r=[]}else f+=c}
+ r.push(f);if(r.some(v=>v.trim()))out.push(r);return out}
+function readTable(txt){const R=parseCSV(txt);if(!R.length)throw L('الملف فاضي.','The file is empty.');
+ let idx,idc=-1,dg=-1,tg=-1,rows=R;const last=R[0].map(v=>v.trim());
+ if(last.slice(-5).every(v=>v!==''&&!isNaN(v))){const n=last.length;if(n<30)throw L(`الملف بدون عناوين وفيه ${n} عمود بس. لازم 30 قياس.`,`The file has no header and only ${n} columns. 30 measurements are needed.`);idx=D.features.map((_,j)=>n-30+j);if(n===32){idc=0;dg=1}if(n===31&&isNaN(last[0]))dg=0}
+ else{const h=R[0].map(normHead);idx=D.features.map(f=>h.indexOf(f));const miss=D.features.filter((_,j)=>idx[j]<0);if(miss.length)throw L(`ناقص ${miss.length} عمود: `,`${miss.length} columns are missing: `)+miss.slice(0,4).join(', ')+(miss.length>4?'…':'')+L('. نزّل النموذج وشوف أسماء الأعمدة.','. Download the template to see the column names.');idc=h.findIndex(v=>/^(id|patient|patient id)$/.test(v));dg=h.indexOf('diagnosis');tg=h.indexOf('target');rows=R.slice(1)}
+ if(!rows.length)throw L('ما في مرضى تحت العناوين.','There are no patients under the header.');
+ return rows.map((r,i)=>{const x=idx.map(j=>(r[j]??'').trim()===''?NaN:+r[j]),bad=x.findIndex(v=>!isFinite(v)||v<0);let y=null;if(dg>=0){const v=(r[dg]||'').trim().toUpperCase();y=/^M/.test(v)?0:/^B/.test(v)?1:null}else if(tg>=0){const v=(r[tg]||'').trim();y=v==='0'?0:v==='1'?1:null}
+  return{id:idc>=0?r[idc]:String(i+1),x,y,bad}})}
+function useText(t,n){try{table=readTable(t);berr='';fileName=n}catch(e){table=null;berr=typeof e==='string'?e:L('ما قدرت أقرأ الملف. تأكد إنه CSV.','The file could not be read. Check that it is a CSV.')}batch()}
+const toCSV=(ids)=>['id','diagnosis',...D.features].join(',')+'\n'+ids.map(i=>[i,D.y[i]===0?'M':'B',...D.X[i]].join(',')).join('\n');
+function save(name,txt){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+txt],{type:'text/csv'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function batch(){let h=`<h1>${L('افحص ملف كامل مرة وحدة','Score a whole file at once')}</h1><p class="soft" style="max-width:70ch">${L('ارفع CSV فيه الـ 30 قياس لكل مريض، بأسماء scikit-learn أو Kaggle. إذا فيه عمود diagnosis، بتطلع دقة الموديل كمان. الملف بيضل على جهازك.','Load a CSV with the 30 measurements per patient, using scikit-learn or Kaggle column names. With a diagnosis column you also get the model’s accuracy. The file stays on your computer.')}</p>
+ <div id="drop"><p>${L('اسحب الملف لهون','Drop the file here')}</p><div class="row"><label class="btn">${L('اختار ملف CSV','Choose a CSV file')}<input type="file" id="file" accept=".csv,.data,.txt"></label><button data-b="test">${L('جرّب على مرضى الاختبار الـ 114','Try the 114 test patients')}</button><button data-b="tpl">${L('نزّل نموذج CSV','Download a CSV template')}</button></div></div>`;
+ if(berr)h+=`<p class="err" role="alert">${esc2(berr)}</p>`;
+ if(table){const ok=table.filter(r=>r.bad<0);ok.forEach(r=>r.p=score(model,r.x));const lab=ok.filter(r=>r.y!==null),c={TP:0,FN:0,FP:0,TN:0};lab.forEach(r=>{const m=r.p>=.5;r.y===0?(m?c.TP++:c.FN++):(m?c.FP++:c.TN++)});
+  const bad=table.length-ok.length,srt=[...ok].sort((a,b)=>b.p-a.p);
+  h+=picker()+`<div class="sum"><div>${nums([[ok.length,L('مريض','patients')],[ok.filter(r=>r.p>=.5).length,L('متوقع خبيث','predicted malignant')]])}${lab.length?nums([[pct((c.TP+c.TN)/lab.length),'Accuracy'],[c.TP+c.FN?pct(c.TP/(c.TP+c.FN)):'–','Recall']]):''}<button class="main" data-b="save">${L('نزّل النتائج CSV','Download results as CSV')}</button></div>${lab.length?'<div>'+cm(c)+'</div>':''}</div>
+  ${bad?`<p class="err">${L(`${bad} صف ما انحسب، لأن فيه قيمة ناقصة أو مش رقم: `,`${bad} rows were skipped because a value is missing or not a number: `)}${esc2(table.filter(r=>r.bad>=0).slice(0,5).map(r=>r.id).join(', '))}</p>`:''}
+  <h2>${esc2(fileName)}</h2><table id="rows"><thead><tr><th>${L('المريض','Patient')}</th><th>${L('توقع الموديل','Prediction')}</th><th>${L('احتمال الخبيث','P(malignant)')}</th>${lab.length?`<th class="hide">${L('الحقيقة','Truth')}</th>`:''}<th></th></tr></thead><tbody>`+srt.slice(0,1000).map(r=>{const m=r.p>=.5,w=r.y!==null&&(r.y===0)!==m;return `<tr class="${w?'w':''}"><td><bdi>${esc2(r.id)}</bdi></td><td class="tag ${m?'m':'b'}">${m?L('خبيث','Malignant'):L('حميد','Benign')}</td><td><div class="pb"><bdi>${ppe(r.p)}</bdi><i style="width:${Math.max(1,r.p*100)}%;background:var(--${m?'mal':'ben'})"></i></div></td>${lab.length?`<td class="hide">${r.y===null?'–':r.y===0?L('خبيث','Malignant'):L('حميد','Benign')}${w?L('، الموديل غلط',', model is wrong'):''}</td>`:''}<td><button data-row="${table.indexOf(r)}">${L('افحص','Examine')}</button></td></tr>`}).join('')+'</tbody></table>'+(srt.length>1000?`<p class="soft">${L('الجدول بيعرض أول 1000. الملف اللي بتنزّله فيه الكل.','The table shows the first 1,000. The download has all of them.')}</p>`:'')}
+ $('bin').innerHTML=h;
+ $('file').onchange=e=>take(e.target.files[0])}
+const take=f=>{if(f)f.text().then(t=>useText(t,f.name))};
+$('batch').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.m){model=d.m;batch();$('bin').querySelector('[aria-pressed=true]').focus()}
+ else if(d.b==='test')useText(toCSV(D.test),L('مرضى الاختبار','Test patients'));
+ else if(d.b==='tpl')save('patients_template.csv',toCSV(D.test.slice(0,5)));
+ else if(d.b==='save'){const q=v=>{v=String(v);if(/^[=+\-@]/.test(v)&&isNaN(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};save('predictions.csv','id,model,prediction,probability_malignant,diagnosis\n'+table.map(r=>[q(r.id),NAMES[model],r.bad>=0?'skipped':r.p>=.5?'M':'B',r.bad>=0?'':r.p.toFixed(4),r.y===null?'':r.y===0?'M':'B'].join(',')).join('\n'))}
+ else if(d.row){const r=table[+d.row],i=D.X.findIndex(x=>x.every((v,j)=>v===r.x[j]));view='examine';load(r.x,i<0?null:i,L('من الملف: ','From the file: ')+r.id);open_('examine')}});
+$('batch').addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('on')});
+$('batch').addEventListener('dragleave',()=>$('drop').classList.remove('on'));
+$('batch').addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('on');take(e.dataTransfer.files[0])});
+
+/* ---------- frame loop ---------- */
+let W=0,H=0,last=performance.now(),clock=0;
+const ease=(o,k,v,f)=>o[k]+=(v-o[k])*f;
+function frame(now){if(!window.__clip)requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;if(view!=='batch')tick(dt)}
+function tick(dt){const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;clock+=dt;if(w!==W||h!==H){W=w;H=h;ren.setSize(w,h,false);cam.aspect=w/h;lamp.uA.value=w/h;cam.updateProjectionMatrix()}
+ const ex=view==='examine',id=ex?'':STEPS[step].id,f=still?1:1-Math.exp(-dt*3.6);
+ sample.visible=ex;net.visible=id==='ann';world.visible=!ex&&id!=='ann';
+ if(ex&&!window.__clip){for(let k=0;k<10;k++){shown.m[k]+=(want.m[k]-shown.m[k])*f;shown.w[k]+=(want.w[k]-shown.w[k])*f}shown.p+=(want.p-shown.p)*f;poseCells(sample,shown,shown.p,still?0:clock,dist)}
+ if(world.visible){for(let i=0;i<cur.length;i++)cur[i]+=(tgt[i]-cur[i])*f;
+ for(let i=0;i<T;i++){const o=i*7;MM.compose(VV.set(cur[o],cur[o+1],cur[o+2]),QQ,SS.setScalar(Math.max(.0001,cur[o+3])));mesh.setMatrixAt(i,MM);mesh.setColorAt(i,CC.setRGB(cur[o+4],cur[o+5],cur[o+6]))}
+ mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;
+ ease(pl.material,'opacity',id==='lr'?.2:0,f);plEdge.material.opacity=pl.material.opacity*4;pl.visible=pl.material.opacity>.004;
+ ease(lines.material,'opacity',id==='smote'?.75:0,f);lines.visible=lines.material.opacity>.004;
+ ease(wall.material,'opacity',id==='threshold'?.22:0,f);wall.visible=wall.material.opacity>.004;
+ ease(halo.material,'opacity',id==='errors'?1:0,f);halo.visible=halo.material.opacity>.01;{const o=D.test[missed]*7;halo.position.set(cur[o],cur[o+1],cur[o+2]);halo.quaternion.copy(cam.quaternion)}}
+ if(net.visible&&(wave<4||still||wave>=9)){wave+=dt;drawNet();if(wave>=9)wave=5}
+ if(spin&&!still)vt[0]+=dt*(ex?.05:.09);
+ th+=(vt[0]-th)*f;ph+=(vt[1]-ph)*f;const fit=Math.max(1,1.25/cam.aspect);dist+=(vt[2]*fit-dist)*f;
+ cam.position.set(Math.sin(th)*Math.cos(ph)*dist,Math.sin(ph)*dist,Math.cos(th)*Math.cos(ph)*dist);cam.lookAt(0,0,0);if(ex&&!window.__clip)cam.setViewOffset(w,h,w*(EN()?-.06:.06),h*.13,w,h);else if(!window.__clip)cam.clearViewOffset();ren.render(scene,cam)}
+window.debug={go,D,THREE,scene,cam,ren,lamp,sample,world,net,bg,score,poseCells,makeCells,scaled,med,layout,tick,setWave:v=>{wave=v},wave:()=>wave,fire,nodes,get cur(){return cur},get tgt(){return tgt},N,NS,mid,setView:v=>{vt=v.slice();[th,ph,dist]=v;spin=false},draw:()=>ren.render(scene,cam),setPatient:v=>{patient=v},missed};
+const h0=STEPS.findIndex(s=>'#'+s.id===location.hash);if(h0>=0)go(h0);else open_('examine');requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
